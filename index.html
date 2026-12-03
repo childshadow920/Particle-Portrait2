@@ -82,10 +82,11 @@ button:hover {
   bottom: 100px;
   width: 100%;
   text-align: center;
-  color: #888;
+  color: #aaa;
   font-size: 12px;
   letter-spacing: 2px;
   z-index: 2;
+  pointer-events: none;
 }
 </style>
 </head>
@@ -114,13 +115,21 @@ const ctx = canvas.getContext("2d");
 
 const statusText = document.getElementById("status");
 
-let width, height;
+let width;
+let height;
 let particles = [];
 let mode = "scatter";
 let imageReady = false;
 
+const photo = new Image();
+photo.src = "photo.jpg";
+
+// Set canvas dimensions
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(
+    window.devicePixelRatio || 1,
+    2
+  );
 
   width = window.innerWidth;
   height = window.innerHeight;
@@ -129,21 +138,24 @@ function resize() {
   canvas.height = height * dpr;
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  if (imageReady) {
+    createParticles();
+  }
 }
 
 window.addEventListener("resize", resize);
 resize();
 
-const photo = new Image();
-photo.src = "photo.jpg";
 
+// LOAD THE PHOTOGRAPH
 photo.onload = function() {
   createParticles();
-  imageReady = true;
 
+  imageReady = true;
   mode = "scatter";
 
-  statusText.textContent = "A MOMENT IS TAKING SHAPE...";
+  statusText.textContent = "A MOMENT IS TAKING SHAPE";
 
   setTimeout(() => {
     mode = "reveal";
@@ -152,19 +164,24 @@ photo.onload = function() {
 };
 
 photo.onerror = function() {
-  statusText.textContent = "Could not load photo.jpg";
+  statusText.textContent = "PHOTO NOT FOUND - CHECK photo.jpg";
+  console.error("Could not load photo.jpg");
 };
 
+
+// CREATE PARTICLES FROM THE PHOTOGRAPH
 function createParticles() {
+
   const offscreen = document.createElement("canvas");
   const offctx = offscreen.getContext("2d");
 
-  // Crop around the person, reducing the empty hallway
+  // Focus on the person instead of the empty hallway
   const cropX = photo.width * 0.32;
   const cropY = photo.height * 0.14;
   const cropW = photo.width * 0.48;
   const cropH = photo.height * 0.68;
 
+  // Scale the photograph to fit the screen
   const scale = Math.min(
     (width * 0.78) / cropW,
     (height * 0.72) / cropH
@@ -178,12 +195,21 @@ function createParticles() {
 
   offctx.drawImage(
     photo,
-    cropX, cropY, cropW, cropH,
-    0, 0, imgWidth, imgHeight
+    cropX,
+    cropY,
+    cropW,
+    cropH,
+    0,
+    0,
+    imgWidth,
+    imgHeight
   );
 
   const pixels = offctx.getImageData(
-    0, 0, imgWidth, imgHeight
+    0,
+    0,
+    imgWidth,
+    imgHeight
   ).data;
 
   particles = [];
@@ -191,8 +217,10 @@ function createParticles() {
   const offsetX = (width - imgWidth) / 2;
   const offsetY = (height - imgHeight) / 2;
 
-  for (let y = 0; y < imgHeight; y += 2) {
-    for (let x = 0; x < imgWidth; x += 2) {
+  // Read the photograph pixel by pixel
+  for (let y = 0; y < imgHeight; y += 3) {
+
+    for (let x = 0; x < imgWidth; x += 3) {
 
       const index = (y * imgWidth + x) * 4;
 
@@ -200,18 +228,24 @@ function createParticles() {
       const g = pixels[index + 1];
       const b = pixels[index + 2];
 
+      // Calculate pixel brightness
       const brightness =
-        0.299 * r + 0.587 * g + 0.114 * b;
+        0.299 * r +
+        0.587 * g +
+        0.114 * b;
 
-      // Make darker areas less visible
+      // Use brightness to preserve image details
       const visibility = Math.max(
         0,
         Math.min(1, (brightness - 65) / 150)
       );
 
-      if (Math.random() > visibility) continue;
+      if (Math.random() > visibility) {
+        continue;
+      }
 
       particles.push({
+
         x: Math.random() * width,
         y: Math.random() * height,
 
@@ -222,71 +256,34 @@ function createParticles() {
         scatterY: Math.random() * height,
 
         alpha: 0.3 + visibility * 0.7,
+
         size: 0.6 + visibility * 1.2
+
       });
     }
   }
+
+  console.log("Particles created:", particles.length);
 }
 
-  const imgWidth = Math.floor(photo.width * scale);
-  const imgHeight = Math.floor(photo.height * scale);
 
-  offscreen.width = imgWidth;
-  offscreen.height = imgHeight;
-
-  offctx.drawImage(photo, 0, 0, imgWidth, imgHeight);
-
-  const pixels = offctx.getImageData(
-    0, 0, imgWidth, imgHeight
-  ).data;
-
-  particles = [];
-
-  const offsetX = (width - imgWidth) / 2;
-  const offsetY = (height - imgHeight) / 2;
-
-  for (let y = 0; y < imgHeight; y += 3) {
-    for (let x = 0; x < imgWidth; x += 3) {
-
-      const index = (y * imgWidth + x) * 4;
-
-      const r = pixels[index];
-      const g = pixels[index + 1];
-      const b = pixels[index + 2];
-
-      const brightness = (r + g + b) / 3;
-
-      if (brightness < 25) continue;
-
-      particles.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-
-        targetX: offsetX + x,
-        targetY: offsetY + y,
-
-        scatterX: Math.random() * width,
-        scatterY: Math.random() * height,
-
-        alpha: 0.25 + brightness / 340,
-        size: Math.random() * 1.2 + 0.5
-      });
-    }
-  }
-}
-
+// FLOATING PARTICLES BEFORE THE IMAGE LOADS
 function drawFloatingParticles() {
+
   for (let i = 0; i < 180; i++) {
 
     const x =
-      (Math.sin(i * 91.7 + performance.now() * 0.0002)
-      * 0.5 + 0.5) * width;
+      (Math.sin(
+        i * 91.7 + performance.now() * 0.0002
+      ) * 0.5 + 0.5) * width;
 
     const y =
-      (Math.cos(i * 47.3 + performance.now() * 0.0003)
-      * 0.5 + 0.5) * height;
+      (Math.cos(
+        i * 47.3 + performance.now() * 0.0003
+      ) * 0.5 + 0.5) * height;
 
     ctx.beginPath();
+
     ctx.arc(x, y, 1, 0, Math.PI * 2);
 
     ctx.fillStyle = "rgba(255,255,255,0.7)";
@@ -294,7 +291,10 @@ function drawFloatingParticles() {
   }
 }
 
+
+// MAIN ANIMATION
 function animate() {
+
   requestAnimationFrame(animate);
 
   ctx.clearRect(0, 0, width, height);
@@ -312,16 +312,22 @@ function animate() {
     let destinationY;
 
     if (mode === "reveal") {
+
       destinationX = p.targetX;
       destinationY = p.targetY;
+
     } else {
+
       destinationX = p.scatterX;
       destinationY = p.scatterY;
+
     }
 
+    // Move particles smoothly
     p.x += (destinationX - p.x) * 0.045;
     p.y += (destinationY - p.y) * 0.045;
 
+    // Gentle floating movement
     const movement =
       Math.sin(now * 0.0015 + p.x) * 0.5;
 
@@ -335,6 +341,7 @@ function animate() {
       Math.PI * 2
     );
 
+    // White particles
     ctx.fillStyle =
       `rgba(255,255,255,${p.alpha})`;
 
@@ -347,6 +354,8 @@ function animate() {
   ctx.shadowBlur = 0;
 }
 
+
+// SCATTER BUTTON
 document.getElementById("scatter").onclick = function() {
 
   if (!imageReady) return;
@@ -356,11 +365,15 @@ document.getElementById("scatter").onclick = function() {
   statusText.textContent = "MEMORY SCATTERED";
 
   for (const p of particles) {
+
     p.scatterX = Math.random() * width;
     p.scatterY = Math.random() * height;
+
   }
 };
 
+
+// REVEAL BUTTON
 document.getElementById("reveal").onclick = function() {
 
   if (!imageReady) return;
@@ -368,9 +381,13 @@ document.getElementById("reveal").onclick = function() {
   mode = "reveal";
 
   statusText.textContent = "THE MEMORY RETURNS";
+
 };
 
+
+// START ANIMATION
 animate();
+
 </script>
 
 </body>
