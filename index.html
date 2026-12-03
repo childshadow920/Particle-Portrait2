@@ -218,9 +218,9 @@ function createParticles() {
   const offsetY = (height - imgHeight) / 2;
 
   // Read the photograph pixel by pixel
-  for (let y = 0; y < imgHeight; y += 3) {
+  for (let y = 0; y < imgHeight; y += 2) {
 
-    for (let x = 0; x < imgWidth; x += 3) {
+    for (let x = 0; x < imgWidth; x += 2) {
 
       const index = (y * imgWidth + x) * 4;
 
@@ -235,10 +235,7 @@ function createParticles() {
         0.114 * b;
 
       // Use brightness to preserve image details
-      const visibility = Math.max(
-        0,
-        Math.min(1, (brightness - 65) / 150)
-      );
+      const visibility = 0.25 + (brightness / 255) * 0.75;
 
       if (Math.random() > visibility) {
         continue;
@@ -255,9 +252,9 @@ function createParticles() {
         scatterX: Math.random() * width,
         scatterY: Math.random() * height,
 
-        alpha: 0.3 + visibility * 0.7,
+        alpha: visibility,
 
-        size: 0.6 + visibility * 1.2
+        size: 1.1
 
       });
     }
